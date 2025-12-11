@@ -17,12 +17,12 @@ class Program
                                                        EffectTiming.AfterDamage, 0.3f)
                               });
         // Stat buff move (status-only, no damage)
-        Move swordsDance = new Move("Swords Dance", 0, 100f, TargetType.Self,
+        Move focus = new Move("Focus", 0, 100f, TargetType.Self,
                                     new List<MoveEffect> {
                                         new ApplyStatModifierEffect(StatType.Attack, 2, -1, true)
                                     });
         // AOE move
-        Move earthquake = new Move("Earthquake", 100, 100f, TargetType.AllEnemies,
+        Move divineSmite = new Move("Divine Smite", 100, 100f, TargetType.AllEnemies,
                                   new List<MoveEffect> { new DamageEffect() });
         // Healing move
         Move recover = new Move("Recover", 0, 100f, TargetType.Self,
@@ -30,7 +30,7 @@ class Program
                                    new HealEffect(amount: 50, isPercentage: true, healsSelf: true)
                                });
         // Poison move
-        Move poisonSting = new Move("Poison Sting", 30, 100f, TargetType.SingleEnemy,
+        Move acidSplash = new Move("Acid Splash", 30, 100f, TargetType.SingleEnemy,
                                    new List<MoveEffect> {
                                        new DamageEffect(),
                                        new ApplyStatusEffect(StatusType.Poison, 3, 5,
@@ -38,8 +38,8 @@ class Program
                                    });
 
         // Create move lists for different creatures
-        List<Move> knightMoves = new List<Move>([punch, swordsDance, recover, earthquake]);
-        List<Move> wizardMoves = new List<Move>([ember, poisonSting, punch, recover]);
+        List<Move> knightMoves = new List<Move>([punch, focus, recover, divineSmite]);
+        List<Move> wizardMoves = new List<Move>([ember, acidSplash, punch, recover]);
         List<Move> rogueMoves = new List<Move>([punch, punch, punch, punch]);
         List<Move> rangerMoves = new List<Move>([punch, punch, punch, punch]);
 
