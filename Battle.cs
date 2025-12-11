@@ -1,5 +1,18 @@
 using System.ComponentModel.DataAnnotations;
 
+public enum BattleState
+{
+    Initializing,           // Set up first hero's turn
+    MoveSelection,          // Player selecting move
+    TargetSelection,        // Player selecting target
+    ShowingMessage,         // Displaying message until Next button clicked
+    ExecutingAITurns,       // AI creatures selecting moves
+    ProcessingTurnOrder,    // Executing moves in speed order
+    ShowingTurnStart,       // Display start-of-turn effects
+    ShowingTurnEnd,         // Display end-of-turn effects
+    BattleEnd              // Victory or defeat screen
+}
+
 public class Battle
 {
     private List<Creature> _heroes;
@@ -7,178 +20,448 @@ public class Battle
     private List<Creature> _order;
     private MoveExecutor _moveExecutor;
     private Scene _battleScene;
+    private List<Button> _buttons;
+
+    // State Machine
+    private BattleState _currentState;
+    private int _currentHeroIndex;
+    private int _currentTurnCreatureIndex;
+    private Creature _currentActingCreature;
+
+    // UI Element References
+    private Text _hero1HealthText;
+    private Text _hero2HealthText;
+    private Text _enemy1HealthText;
+    private Text _enemy2HealthText;
+    private Text _promptText;
+
+    // Message Queue System
+    private Queue<string> _messageQueue;
+    private BattleState _stateBeforeMessage;
+
+    // Move/Target Selection
+    private Move _pendingMove;
 
     public Battle(List<Creature> heroes, List<Creature> enemies)
     {
         _heroes = heroes;
         _enemies = enemies;
         _moveExecutor = new MoveExecutor(this);
+
+        // Initialize state machine
+        _currentState = BattleState.Initializing;
+        _currentHeroIndex = 0;
+        _currentTurnCreatureIndex = 0;
+        _messageQueue = new Queue<string>();
+
         CalculateTurnOrder();
-        Sprite hero1 = new Sprite(200,200,3,_heroes[0].GetImage());
-        Text hero1Health = new Text(200,250,100,50,$"{_heroes[0].GetCurrentHealth}",10);
-        Sprite hero2 = new Sprite(200,400,3,_heroes[1].GetImage());
-        Text hero2Health = new Text(200,450,100,50,$"{_heroes[1].GetCurrentHealth}",10);
-        Sprite enemy1 = new Sprite(500,200,3,_enemies[0].GetImage());
-        Text enemy1Health = new Text(500,250,100,50,$"{_enemies[0].GetCurrentHealth}",10);
-        Sprite enemy2 = new Sprite(500,400,3,_enemies[1].GetImage());
-        Text enemy2Health = new Text(500,450,100,50,$"{_enemies[0].GetCurrentHealth}",10);
-        _battleScene = new Scene([hero1,hero1Health,hero2,hero2Health,enemy1,enemy1Health,enemy2,enemy2Health]);
+
+        // Create UI and STORE REFERENCES
+        Sprite hero1Sprite = new Sprite(100,50,3,_heroes[0].GetImage());
+        _hero1HealthText = new Text(125,150,50,50,$"{_heroes[0].GetCurrentHealth()}",20);
+
+        Sprite hero2Sprite = new Sprite(100,225,3,_heroes[1].GetImage());
+        _hero2HealthText = new Text(125,325,50,50,$"{_heroes[1].GetCurrentHealth()}",20);
+
+        Sprite enemy1Sprite = new Sprite(500,50,3,_enemies[0].GetImage());
+        _enemy1HealthText = new Text(525,150,50,50,$"{_enemies[0].GetCurrentHealth()}",20);
+
+        Sprite enemy2Sprite = new Sprite(500,225,3,_enemies[1].GetImage());
+        _enemy2HealthText = new Text(525,325,50,50,$"{_enemies[1].GetCurrentHealth()}",20);
+
+        _promptText = new Text(150,400,500,50,"Battle Start!",20);
+
+        Button button1 = new Button(150,450,200,50,"","b1");
+        Button button2 = new Button(400,450,200,50,"","b2");
+        Button button3 = new Button(150,525,200,50,"","b3");
+        Button button4 = new Button(400,525,200,50,"","b4");
+        _buttons = new List<Button>([button1,button2,button3,button4]);
+
+        _battleScene = new Scene([hero1Sprite,_hero1HealthText,hero2Sprite,_hero2HealthText,
+                                  enemy1Sprite,_enemy1HealthText,enemy2Sprite,_enemy2HealthText,
+                                  _promptText,button1,button2,button3,button4]);
     }
     public Scene GetScene() => _battleScene;
+
+    public void Update(float deltaTime)
+    {
+        // Check for "Next" button click when showing message
+        if (_currentState == BattleState.ShowingMessage)
+        {
+            string clickedId = _battleScene.GetClickedButtonId();
+            if (clickedId == "b1") // "Next" button
+            {
+                if (_messageQueue.Count > 0)
+                {
+                    ShowNextMessage();
+                }
+                else
+                {
+                    _currentState = _stateBeforeMessage;
+                }
+            }
+            return;
+        }
+
+        // State machine logic
+        switch (_currentState)
+        {
+            case BattleState.Initializing:
+                InitializeBattle();
+                break;
+
+            case BattleState.MoveSelection:
+                UpdateMoveSelection();
+                break;
+
+            case BattleState.TargetSelection:
+                UpdateTargetSelection();
+                break;
+
+            case BattleState.ExecutingAITurns:
+                ExecuteAITurns();
+                break;
+
+            case BattleState.ProcessingTurnOrder:
+                ProcessNextTurnCreature();
+                break;
+
+            case BattleState.ShowingTurnStart:
+                ProcessStartOfTurnEffects();
+                break;
+
+            case BattleState.ShowingTurnEnd:
+                ProcessEndOfTurnEffects();
+                break;
+
+            case BattleState.BattleEnd:
+                // Battle is over, wait for scene change
+                break;
+        }
+    }
+
     private void CalculateTurnOrder()
     {
         Random random = new Random();
         _order = [.. _heroes, .. _enemies];
         _order = _order.OrderByDescending(c => c.GetSpeed()).ThenBy(c => random.Next()).ToList();
     }
-    public void RunBattle()
+
+    private void SetupMoveSelectionUI()
     {
-        bool battleEnd = false;
-        while (!battleEnd)
+        _promptText.SetText($"{_currentActingCreature.GetName()}'s turn - Select a move:");
+
+        List<Move> moves = _currentActingCreature.GetMoves();
+        for (int i = 0; i < 4; i++)
         {
-            // player selects hero moves and targets
-            foreach (Creature hero in _heroes)
+            if (i < moves.Count)
             {
-                if (hero.IsAlive())
-                {
-                    Console.Clear();
-                    DisplayHealth();
-                    hero.SelectMove();
-                    SelectTarget(hero, _enemies);
-                }
+                _buttons[i].SetText(moves[i].GetName());
             }
-
-            // enemies select random moves and targets
-            foreach (Creature enemy in _enemies)
+            else
             {
-                if (enemy.IsAlive())
-                {
-                    enemy.RandomMove();
-                    enemy.SetTarget(_heroes[Random.Shared.Next(0, _heroes.Count())]);
-                }
-            }
-            
-            // recalculate turn order incase of stat changes
-            CalculateTurnOrder();
-
-            // --- Start of Turn Effects ---
-            foreach (Creature creature in _order)
-            {
-                if (!creature.IsAlive()) continue;
-
-                var messages = creature.ProcessTurnEffects(isStartOfTurn: true);
-                foreach (var msg in messages)
-                {
-                    Console.WriteLine(msg);
-                }
-            }
-
-            // each creature uses its selected move on its target
-            foreach (Creature attacker in _order)
-            {
-                if (!attacker.IsAlive()) continue;
-
-                Console.Clear();
-                DisplayHealth();
-
-                Move selectedMove = attacker.GetSelectedMove();
-                Console.WriteLine($"{attacker.GetName()} used {selectedMove.GetName()}!");
-
-                // Determine targets based on which team attacker is on
-                List<Creature> potentialTargets = _heroes.Contains(attacker) ? _enemies : _heroes;
-
-                // Execute move through MoveExecutor
-                MoveExecutionContext context = _moveExecutor.ExecuteMove(
-                    attacker, selectedMove, potentialTargets);
-
-                // Display all messages from execution
-                foreach (var message in context.messages)
-                {
-                    Console.WriteLine(message);
-                }
-
-                Console.ReadLine();
-            }
-
-            // --- End of Turn Effects ---
-            foreach (Creature creature in _order)
-            {
-                if (!creature.IsAlive()) continue;
-
-                var messages = creature.ProcessTurnEffects(isStartOfTurn: false);
-                foreach (var msg in messages)
-                {
-                    Console.WriteLine(msg);
-                }
-            }
-
-            // --- end battle detection ---
-            // count living enemies
-            int enemiesAlive = 0;
-            foreach (Creature enemy in _enemies)
-            {
-                if(enemy.IsAlive())
-                {
-                    enemiesAlive++;
-                }
-            }
-            // count living heroes
-            int heroesAlive = 0;
-            foreach (Creature hero in _heroes)
-            {
-                if (hero.IsAlive())
-                {
-                    heroesAlive++;
-                }
-            }
-            // end logic
-            if (heroesAlive == 0)
-            {
-                Console.WriteLine("You Lose.");
-                battleEnd = true;
-            }
-            else if (enemiesAlive == 0)
-            {
-                Console.WriteLine("You Win!");
-                battleEnd = true;
+                _buttons[i].SetText("");
             }
         }
     }
-    private void DisplayHealth()
+
+    private void SetupTargetSelectionUI()
     {
-        int i = 1;
-        Console.WriteLine("Heroes:");
-        foreach (Creature hero in _heroes)
+        _promptText.SetText($"Select target for {_pendingMove.GetName()}:");
+
+        for (int i = 0; i < 4; i++)
         {
-            Console.WriteLine($"{i}. {hero.GetName()}: {hero.GetCurrentHealth()}");
-            i++;
-        }
-        i = 1;
-        Console.WriteLine("Enemies:");
-        foreach (Creature enemy in _enemies)
-        {
-            Console.WriteLine($"{i}. {enemy.GetName()}: {enemy.GetCurrentHealth()}");
-            i++;
+            if (i < _enemies.Count && _enemies[i].IsAlive())
+            {
+                _buttons[i].SetText(_enemies[i].GetName());
+            }
+            else
+            {
+                _buttons[i].SetText("");
+            }
         }
     }
 
-    private void SelectTarget(Creature hero, List<Creature> enemies)
+    private void UpdateHealthDisplays()
     {
-        if (hero.GetSelectedMove().GetTargetType() == TargetType.Self ||
-            hero.GetSelectedMove().GetTargetType() == TargetType.AllEnemies)
+        if (_heroes.Count > 0)
+            _hero1HealthText.SetText($"{_heroes[0].GetCurrentHealth()}");
+
+        if (_heroes.Count > 1)
+            _hero2HealthText.SetText($"{_heroes[1].GetCurrentHealth()}");
+
+        if (_enemies.Count > 0)
+            _enemy1HealthText.SetText($"{_enemies[0].GetCurrentHealth()}");
+
+        if (_enemies.Count > 1)
+            _enemy2HealthText.SetText($"{_enemies[1].GetCurrentHealth()}");
+    }
+
+    private void EnqueueMessages(List<string> messages)
+    {
+        foreach (string msg in messages)
         {
-            hero.SetTarget(hero); // Self-targeting or AOE doesn't need selection
+            _messageQueue.Enqueue(msg);
+            Console.WriteLine(msg); // Debug output
+        }
+
+        if (_messageQueue.Count > 0)
+        {
+            _stateBeforeMessage = _currentState;
+            ShowNextMessage();
+        }
+    }
+
+    private void ShowNextMessage()
+    {
+        if (_messageQueue.Count > 0)
+        {
+            string message = _messageQueue.Dequeue();
+            _promptText.SetText(message);
+
+            // Set up "Next" button
+            _buttons[0].SetText("Next >");
+            _buttons[1].SetText("");
+            _buttons[2].SetText("");
+            _buttons[3].SetText("");
+
+            _currentState = BattleState.ShowingMessage;
+        }
+    }
+
+    private void InitializeBattle()
+    {
+        _currentHeroIndex = 0;
+        while (_currentHeroIndex < _heroes.Count && !_heroes[_currentHeroIndex].IsAlive())
+        {
+            _currentHeroIndex++;
+        }
+
+        if (_currentHeroIndex >= _heroes.Count)
+        {
+            EndBattle(false);
             return;
         }
 
-        if (enemies.Count() > 1)
+        _currentActingCreature = _heroes[_currentHeroIndex];
+        SetupMoveSelectionUI();
+        _currentState = BattleState.MoveSelection;
+    }
+
+    private void UpdateMoveSelection()
+    {
+        string clickedId = _battleScene.GetClickedButtonId();
+        if (clickedId == null) return;
+
+        int moveIndex = clickedId switch
         {
-            Console.WriteLine($"Which enemy would you like {hero.GetName()} to attack?");
-            hero.SetTarget(enemies[int.Parse(Console.ReadLine()) - 1]);
+            "b1" => 0,
+            "b2" => 1,
+            "b3" => 2,
+            "b4" => 3,
+            _ => -1
+        };
+
+        if (moveIndex < 0 || moveIndex >= _currentActingCreature.GetMoves().Count)
+            return;
+
+        _pendingMove = _currentActingCreature.GetMoves()[moveIndex];
+
+        if (_pendingMove.GetTargetType() == TargetType.Self ||
+            _pendingMove.GetTargetType() == TargetType.AllEnemies)
+        {
+            _currentActingCreature.SelectMove(_pendingMove);
+            _currentActingCreature.SetTarget(_currentActingCreature);
+            MoveToNextHero();
         }
         else
         {
-            hero.SetTarget(enemies[0]);
+            SetupTargetSelectionUI();
+            _currentState = BattleState.TargetSelection;
         }
     }
+
+    private void UpdateTargetSelection()
+    {
+        string clickedId = _battleScene.GetClickedButtonId();
+        if (clickedId == null) return;
+
+        int targetIndex = clickedId switch
+        {
+            "b1" => 0,
+            "b2" => 1,
+            "b3" => 2,
+            "b4" => 3,
+            _ => -1
+        };
+
+        if (targetIndex < 0 || targetIndex >= _enemies.Count)
+            return;
+
+        if (!_enemies[targetIndex].IsAlive())
+            return;
+
+        _currentActingCreature.SelectMove(_pendingMove);
+        _currentActingCreature.SetTarget(_enemies[targetIndex]);
+        MoveToNextHero();
+    }
+
+    private void MoveToNextHero()
+    {
+        _currentHeroIndex++;
+        while (_currentHeroIndex < _heroes.Count && !_heroes[_currentHeroIndex].IsAlive())
+        {
+            _currentHeroIndex++;
+        }
+
+        if (_currentHeroIndex >= _heroes.Count)
+        {
+            _currentState = BattleState.ExecutingAITurns;
+        }
+        else
+        {
+            _currentActingCreature = _heroes[_currentHeroIndex];
+            SetupMoveSelectionUI();
+            _currentState = BattleState.MoveSelection;
+        }
+    }
+
+    private void ExecuteAITurns()
+    {
+        foreach (Creature enemy in _enemies)
+        {
+            if (enemy.IsAlive())
+            {
+                enemy.RandomMove();
+                enemy.SetTarget(_heroes[Random.Shared.Next(0, _heroes.Count)]);
+            }
+        }
+
+        CalculateTurnOrder();
+        _currentTurnCreatureIndex = 0;
+        _currentState = BattleState.ShowingTurnStart;
+    }
+
+    private void ProcessStartOfTurnEffects()
+    {
+        List<string> allMessages = new List<string>();
+
+        foreach (Creature creature in _order)
+        {
+            if (!creature.IsAlive()) continue;
+
+            var messages = creature.ProcessTurnEffects(isStartOfTurn: true);
+            allMessages.AddRange(messages);
+        }
+
+        UpdateHealthDisplays();
+
+        if (allMessages.Count > 0)
+        {
+            _stateBeforeMessage = BattleState.ProcessingTurnOrder;
+            EnqueueMessages(allMessages);
+        }
+        else
+        {
+            _currentState = BattleState.ProcessingTurnOrder;
+        }
+    }
+
+    private void ProcessNextTurnCreature()
+    {
+        if (_currentTurnCreatureIndex >= _order.Count)
+        {
+            _currentState = BattleState.ShowingTurnEnd;
+            return;
+        }
+
+        Creature attacker = _order[_currentTurnCreatureIndex];
+        _currentTurnCreatureIndex++;
+
+        if (!attacker.IsAlive())
+        {
+            return;
+        }
+
+        Move selectedMove = attacker.GetSelectedMove();
+        List<Creature> potentialTargets = _heroes.Contains(attacker) ? _enemies : _heroes;
+
+        List<string> messages = new List<string>();
+        messages.Add($"{attacker.GetName()} used {selectedMove.GetName()}!");
+
+        MoveExecutionContext context = _moveExecutor.ExecuteMove(attacker, selectedMove, potentialTargets);
+        messages.AddRange(context.Messages);
+
+        UpdateHealthDisplays();
+
+        if (CheckBattleEnd())
+        {
+            return;
+        }
+
+        _stateBeforeMessage = BattleState.ProcessingTurnOrder;
+        EnqueueMessages(messages);
+    }
+
+    private void ProcessEndOfTurnEffects()
+    {
+        List<string> allMessages = new List<string>();
+
+        foreach (Creature creature in _order)
+        {
+            if (!creature.IsAlive()) continue;
+
+            var messages = creature.ProcessTurnEffects(isStartOfTurn: false);
+            allMessages.AddRange(messages);
+        }
+
+        UpdateHealthDisplays();
+
+        if (CheckBattleEnd())
+        {
+            return;
+        }
+
+        if (allMessages.Count > 0)
+        {
+            _stateBeforeMessage = BattleState.Initializing;
+            EnqueueMessages(allMessages);
+        }
+        else
+        {
+            _currentState = BattleState.Initializing;
+        }
+    }
+
+    private bool CheckBattleEnd()
+    {
+        int heroesAlive = _heroes.Count(h => h.IsAlive());
+        int enemiesAlive = _enemies.Count(e => e.IsAlive());
+
+        if (heroesAlive == 0)
+        {
+            EndBattle(false);
+            return true;
+        }
+        else if (enemiesAlive == 0)
+        {
+            EndBattle(true);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void EndBattle(bool victory)
+    {
+        _promptText.SetText(victory ? "You Win!" : "You Lose.");
+
+        _buttons[0].SetText("Return");
+        _buttons[1].SetText("");
+        _buttons[2].SetText("");
+        _buttons[3].SetText("");
+
+        _currentState = BattleState.BattleEnd;
+    }
+
 }

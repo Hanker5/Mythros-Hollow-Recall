@@ -46,8 +46,8 @@ class Program
         // Create creatures
         Creature creature1 = new Creature("Knight", 55, 45, 50, 25, 10, 15, 0, 10, knightMoves, true, "sprites/knight.png");
         Creature creature2 = new Creature("Pyromancer", 35, 40, 20, 40, 15, 50, 0, 10, wizardMoves, true, "sprites/wizard1a.png");
-        Creature creature3 = new Creature("Shadow Blade", 40, 45, 25, 55, 25, 10, 0, 10, rogueMoves, true, "sprites/rogue1a");
-        Creature creature4 = new Creature("Dragon Tamer", 45, 50, 30, 50, 15, 10, 0, 10, rangerMoves, true, "sprites/ranger2a");
+        Creature creature3 = new Creature("Shadow Blade", 40, 45, 25, 55, 25, 10, 0, 10, rogueMoves, true, "sprites/rogue1a.png");
+        Creature creature4 = new Creature("Dragon Tamer", 45, 50, 30, 50, 15, 10, 0, 10, rangerMoves, true, "sprites/ranger2a.png");
 
         List<Creature> heroes = new List<Creature>([creature1, creature2]);
         List<Creature> enemies = new List<Creature>([creature3, creature4]);
@@ -89,11 +89,25 @@ class Program
         sceneManager.AddScene("battle", battleScene);
         sceneManager.ChangeScene("title");
 
+        float lastFrameTime = 0f;
+
         while (!Raylib.WindowShouldClose())
         {
+            // Calculate delta time
+            float currentTime = (float)Raylib.GetTime();
+            float deltaTime = currentTime - lastFrameTime;
+            lastFrameTime = currentTime;
+
             // Update and handle input
             sceneManager.Update();
             sceneManager.HandleInput();
+
+            // Update battle if active
+            if (sceneManager.GetCurrentSceneName() == "battle")
+            {
+                battle.Update(deltaTime);
+            }
+
             switch (sceneManager.GetCurrentScene().GetClickedButtonId())
             {
                 case "start":
@@ -103,8 +117,8 @@ class Program
                     sceneManager.ChangeScene("title");
                     break;
                 case "g1":
-                    //sceneManager.ChangeScene("battle");
-                    battle.RunBattle();
+                    sceneManager.ChangeScene("battle");
+                    //battle.RunBattle();
                     break;
                 case "quit":
                     Raylib.CloseWindow();

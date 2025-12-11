@@ -170,6 +170,7 @@ public class Creature
     {
         return _effectManager.CanAct(out message);
     }
+    public List<Move> GetMoves() => _moves;
     public void SelectMove()
     {
         Console.WriteLine($"What Move Would you like {_name} to use?");
@@ -182,6 +183,10 @@ public class Creature
         Console.Write("Enter a number: ");
         int selection = int.Parse(Console.ReadLine());
         _selectedMove = _moves[selection - 1];
+    }
+    public void SelectMove(Move move)
+    {
+        _selectedMove = move;
     }
     public void SetTarget(Creature target)
     {

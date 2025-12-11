@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("HollowRecall")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+04dd29879fa2ba8df5910f4e475dcf58637d8aab")]
 [assembly: System.Reflection.AssemblyProductAttribute("HollowRecall")]
 [assembly: System.Reflection.AssemblyTitleAttribute("HollowRecall")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

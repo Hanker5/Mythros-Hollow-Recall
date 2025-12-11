@@ -36,3 +36,4 @@ c:\Users\hankr\OneDrive\Desktop\Mythros Hollow Recall\bin\Debug\net8.0\sprites\w
 c:\Users\hankr\OneDrive\Desktop\Mythros Hollow Recall\bin\Debug\net8.0\sprites\wizard1b.png
 c:\Users\hankr\OneDrive\Desktop\Mythros Hollow Recall\bin\Debug\net8.0\sprites\wizard2a.png
 c:\Users\hankr\OneDrive\Desktop\Mythros Hollow Recall\bin\Debug\net8.0\sprites\wizard2b.png
+C:\Users\hankr\OneDrive\Desktop\Mythros Hollow Recall\obj\Debug\net8.0\HollowRecall.sourcelink.json

@@ -15,4 +15,8 @@ public class Text : Asset
     {
         Raylib.DrawText(_text, (int)_bounds.X + 10, (int)_bounds.Y + 10, _fontSize, Color.White);
     }
+    public void SetText(string newText)
+    {
+        _text = newText;
+    }
 }

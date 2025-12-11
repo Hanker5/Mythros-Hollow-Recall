@@ -23,9 +23,9 @@ public class Scene
 
         foreach (Asset asset in _assets)
         {
-            if (asset is Button button && button.isClicked())
+            if (asset is Button button && button.IsClicked())
             {
-                _clickedButtonId = button._id;
+                _clickedButtonId = button.GetId();
                 break;
             }
         }

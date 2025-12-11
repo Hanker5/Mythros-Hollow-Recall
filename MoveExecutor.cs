@@ -37,11 +37,11 @@ public class MoveExecutor
                                      MoveExecutionContext context)
     {
         // Determine hit/miss
-        context._didHit = DoesMoveHit(user, target, move);
+        context.DidHit = DoesMoveHit(user, target, move);
 
-        if (context._didHit)
+        if (context.DidHit)
         {
-            context._wasCrit = IsCrit();
+            context.WasCrit = IsCrit();
 
             // Apply effects in order by timing
             ApplyEffectsAtTiming(EffectTiming.BeforeDamage, user, target, context);
@@ -58,7 +58,7 @@ public class MoveExecutor
     private void ApplyEffectsAtTiming(EffectTiming timing, Creature user,
                                      Creature target, MoveExecutionContext context)
     {
-        foreach (var effect in context._move.GetEffects())
+        foreach (var effect in context.Move.GetEffects())
         {
             if (effect.GetTiming() == timing)
             {

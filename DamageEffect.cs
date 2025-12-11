@@ -5,11 +5,11 @@ public class DamageEffect : MoveEffect
 
     public override void Apply(Creature user, Creature target, MoveExecutionContext context)
     {
-        if (!context._didHit) return;
+        if (!context.DidHit) return;
 
-        int damage = CalculateDamage(user, target, context._move, context._wasCrit);
+        int damage = CalculateDamage(user, target, context.Move, context.WasCrit);
         target.Damage(damage);
-        context._damageDealt = damage;
+        context.DamageDealt = damage;
         context.AddMessage($"{target.GetName()} took {damage} damage.");
     }
 
@@ -119,9 +119,9 @@ public class RecoilEffect : MoveEffect
 
     public override void Apply(Creature user, Creature target, MoveExecutionContext context)
     {
-        if (context._damageDealt <= 0) return;
+        if (context.DamageDealt <= 0) return;
 
-        int recoilDamage = (int)Math.Max(1, context._damageDealt * _recoilPercent);
+        int recoilDamage = (int)Math.Max(1, context.DamageDealt * _recoilPercent);
         user.Damage(recoilDamage);
         context.AddMessage($"{user.GetName()} took {recoilDamage} recoil damage!");
     }
