@@ -15,12 +15,12 @@ public enum BattleState
 
 public class Battle
 {
-    private List<Creature> _heroes;
-    private List<Creature> _enemies;
+    private readonly List<Creature> _heroes;
+    private readonly List<Creature> _enemies;
+    private readonly MoveExecutor _moveExecutor;
+    private readonly Scene _battleScene;
+    private readonly List<Button> _buttons;
     private List<Creature> _order;
-    private MoveExecutor _moveExecutor;
-    private Scene _battleScene;
-    private List<Button> _buttons;
 
     // State Machine
     private BattleState _currentState;
@@ -29,14 +29,14 @@ public class Battle
     private Creature _currentActingCreature;
 
     // UI Element References
-    private Text _hero1HealthText;
-    private Text _hero2HealthText;
-    private Text _enemy1HealthText;
-    private Text _enemy2HealthText;
-    private Text _promptText;
+    private readonly Text _hero1HealthText;
+    private readonly Text _hero2HealthText;
+    private readonly Text _enemy1HealthText;
+    private readonly Text _enemy2HealthText;
+    private readonly Text _promptText;
 
     // Message Queue System
-    private Queue<string> _messageQueue;
+    private readonly Queue<string> _messageQueue;
     private BattleState _stateBeforeMessage;
 
     // Move/Target Selection
@@ -57,30 +57,34 @@ public class Battle
         CalculateTurnOrder();
 
         // Create UI and STORE REFERENCES
-        Sprite hero1Sprite = new Sprite(100,50,3,_heroes[0].GetImage());
-        _hero1HealthText = new Text(125,150,50,50,$"{_heroes[0].GetCurrentHealth()}",20);
+        const int FONT_WEIGHT = 20;
+        const int FONT_SIZE = 50;
 
-        Sprite hero2Sprite = new Sprite(100,225,3,_heroes[1].GetImage());
-        _hero2HealthText = new Text(125,325,50,50,$"{_heroes[1].GetCurrentHealth()}",20);
+        Sprite hero1Sprite = new(100,50,3,_heroes[0].GetImage());
+        _hero1HealthText = new Text(125,150, FONT_SIZE, FONT_SIZE, $"{_heroes[0].GetCurrentHealth()}", FONT_WEIGHT);
 
-        Sprite enemy1Sprite = new Sprite(500,50,3,_enemies[0].GetImage());
-        _enemy1HealthText = new Text(525,150,50,50,$"{_enemies[0].GetCurrentHealth()}",20);
+        Sprite hero2Sprite = new(100,225,3,_heroes[1].GetImage());
+        _hero2HealthText = new Text(125,325, FONT_SIZE, FONT_SIZE, $"{_heroes[1].GetCurrentHealth()}", FONT_WEIGHT);
 
-        Sprite enemy2Sprite = new Sprite(500,225,3,_enemies[1].GetImage());
-        _enemy2HealthText = new Text(525,325,50,50,$"{_enemies[1].GetCurrentHealth()}",20);
+        Sprite enemy1Sprite = new(500,50,3,_enemies[0].GetImage());
+        _enemy1HealthText = new Text(525,150, FONT_SIZE, FONT_SIZE, $"{_enemies[0].GetCurrentHealth()}", FONT_WEIGHT);
 
-        _promptText = new Text(150,400,500,50,"Battle Start!",20);
+        Sprite enemy2Sprite = new(500,225,3,_enemies[1].GetImage());
+        _enemy2HealthText = new Text(525,325, FONT_SIZE, FONT_SIZE, $"{_enemies[1].GetCurrentHealth()}", FONT_WEIGHT);
 
-        Button button1 = new Button(150,450,200,50,"","b1");
-        Button button2 = new Button(400,450,200,50,"","b2");
-        Button button3 = new Button(150,525,200,50,"","b3");
-        Button button4 = new Button(400,525,200,50,"","b4");
+        _promptText = new Text(150,400,500, FONT_SIZE, "Battle Start!", FONT_WEIGHT);
+
+        Button button1 = new(150,450,200,50,"","b1");
+        Button button2 = new(400,450,200,50,"","b2");
+        Button button3 = new(150,525,200,50,"","b3");
+        Button button4 = new(400,525,200,50,"","b4");
         _buttons = new List<Button>([button1,button2,button3,button4]);
 
         _battleScene = new Scene([hero1Sprite,_hero1HealthText,hero2Sprite,_hero2HealthText,
                                   enemy1Sprite,_enemy1HealthText,enemy2Sprite,_enemy2HealthText,
                                   _promptText,button1,button2,button3,button4]);
     }
+
     public Scene GetScene() => _battleScene;
 
     public void Update(float deltaTime)
@@ -142,9 +146,9 @@ public class Battle
 
     private void CalculateTurnOrder()
     {
-        Random random = new Random();
+        Random random = new();
         _order = [.. _heroes, .. _enemies];
-        _order = _order.OrderByDescending(c => c.GetSpeed()).ThenBy(c => random.Next()).ToList();
+        _order = [.. _order.OrderByDescending(c => c.GetSpeed()).ThenBy(c => random.Next())];
     }
 
     private void SetupMoveSelectionUI()
@@ -344,7 +348,7 @@ public class Battle
 
     private void ProcessStartOfTurnEffects()
     {
-        List<string> allMessages = new List<string>();
+        List<string> allMessages = [];
 
         foreach (Creature creature in _order)
         {
@@ -386,8 +390,7 @@ public class Battle
         Move selectedMove = attacker.GetSelectedMove();
         List<Creature> potentialTargets = _heroes.Contains(attacker) ? _enemies : _heroes;
 
-        List<string> messages = new List<string>();
-        messages.Add($"{attacker.GetName()} used {selectedMove.GetName()}!");
+        List<string> messages = [$"{attacker.GetName()} used {selectedMove.GetName()}!"];
 
         MoveExecutionContext context = _moveExecutor.ExecuteMove(attacker, selectedMove, potentialTargets);
         messages.AddRange(context.Messages);
@@ -405,7 +408,7 @@ public class Battle
 
     private void ProcessEndOfTurnEffects()
     {
-        List<string> allMessages = new List<string>();
+        List<string> allMessages = [];
 
         foreach (Creature creature in _order)
         {
